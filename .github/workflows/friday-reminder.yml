@@ -1,0 +1,29 @@
+name: Friday scheduling reminder
+
+on:
+  schedule:
+    - cron: "0 13 * * 5"  # 9:00 Toronto in summer time
+    - cron: "0 14 * * 5"  # 9:00 Toronto in winter time
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open a reminder for the owner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          offset=$(TZ=America/Toronto date +%z)
+          if [ "$SCHEDULE" = "0 13 * * 5" ] && [ "$offset" != "-0400" ]; then exit 0; fi
+          if [ "$SCHEDULE" = "0 14 * * 5" ] && [ "$offset" != "-0500" ]; then exit 0; fi
+          today=$(TZ=America/Toronto date +"%B %-d")
+          gh issue create --repo "$REPO" --assignee "$OWNER" \
+            --title "Friday reminder, $today: schedule next week's posts" \
+            --body "@$OWNER open Claude and say: do next week. You'll review the next seven posts before anything is scheduled. Close this when you're done."
